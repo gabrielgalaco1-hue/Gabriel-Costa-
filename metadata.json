@@ -1,0 +1,5 @@
+{
+  "name": "Bora vencer?",
+  "description": "Um rastreador de rotina e metas de alta performance com assistência de IA para academia, estudos e vida diária.",
+  "requestFramePermissions": ["notifications"]
+}

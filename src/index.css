@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  
+  --color-nexus-orange: #FF6B00;
+  --color-nexus-black: #0A0A0A;
+  --color-nexus-gray: #1A1A1A;
+  --color-nexus-accent: #00FF94;
+}
+
+@layer base {
+  body {
+    @apply bg-nexus-black text-white font-sans antialiased;
+  }
+  
+  h1, h2, h3 {
+    @apply font-display font-bold tracking-tight;
+  }
+}
+
+.glass {
+  @apply bg-white/5 backdrop-blur-lg border border-white/10;
+}
+
+.neon-glow {
+  box-shadow: 0 0 20px rgba(255, 107, 0, 0.3);
+}
+

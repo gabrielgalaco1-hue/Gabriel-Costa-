@@ -1,0 +1,125 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required)
+//   - displayName: string
+//   - email: string (required)
+//   - photoURL: string
+//   - createdAt: string (ISO date)
+//   - preferences: map
+//
+// Collection: users/{uid}/goals
+// Document ID: {goalId}
+// Fields:
+//   - uid: string (required)
+//   - title: string (required, max 100 chars)
+//   - category: string (required, enum: gym, study, health, work, other)
+//   - targetValue: number (required, positive)
+//   - currentValue: number (required, >= 0)
+//   - unit: string
+//   - completed: boolean
+//   - createdAt: string
+//
+// Collection: users/{uid}/routine
+// Document ID: {itemId}
+// Fields:
+//   - uid: string (required)
+//   - title: string (required, max 100 chars)
+//   - time: string (required, HH:mm format)
+//   - type: string (required, enum: task, alarm, habit)
+//   - completedToday: boolean
+//   - lastCompletedDate: string
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "gabriel.galaco1@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidString(val, min, max) {
+      return val is string && val.size() >= min && val.size() <= max;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email);
+    }
+
+    function isValidGoal(data) {
+      return data.keys().hasAll(['uid', 'title', 'category', 'targetValue', 'currentValue']) &&
+             data.uid == request.auth.uid &&
+             isValidString(data.title, 1, 100) &&
+             data.category in ['gym', 'study', 'health', 'work', 'other'] &&
+             data.targetValue is number && data.targetValue > 0 &&
+             data.currentValue is number && data.currentValue >= 0;
+    }
+
+    function isValidRoutine(data) {
+      return data.keys().hasAll(['uid', 'title', 'time', 'type']) &&
+             data.uid == request.auth.uid &&
+             isValidString(data.title, 1, 100) &&
+             data.time.matches("^([01]?[0-9]|2[0-3]):[0-5][0-9]$") &&
+             data.type in ['task', 'alarm', 'habit'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+      
+      match /goals/{goalId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidGoal(request.resource.data);
+        allow update: if isOwner(userId) && isValidGoal(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /routine/{itemId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidRoutine(request.resource.data);
+        allow update: if isOwner(userId) && isValidRoutine(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
